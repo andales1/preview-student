@@ -1,5 +1,4 @@
 const express = require("express");
-const { Parser } = require("htmlparser2");
 const { fetchPublicPage, PreviewError } = require("./public-preview");
 const path = require("path");
 
@@ -21,12 +20,13 @@ const saved = [
   }
 ];
 
-function extract(body, type) {
+async function extract(body, type) {
   const normalize = (text) => text.replace(/\s+/g, " ").trim();
   let text = body;
   let title = "";
 
   if (type !== "text/plain") {
+    const { Parser } = await import("htmlparser2");
     const hiddenTags = new Set(["script", "style", "template"]);
     const bodyParts = [];
     const titleParts = [];
@@ -64,7 +64,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.get("/", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.send(page(null, saved, null));
 });
 
 app.post("/preview", async (req, res) => {
@@ -77,7 +77,7 @@ app.post("/preview", async (req, res) => {
 
   try {
     const { body, type, status } = await fetchPublicPage(url);
-    const card = { url, ...extract(body, type), status };
+    const card = { url, ...await extract(body, type), status };
     return res.send(page(null, saved, card));
   } catch (error) {
     const expected = error instanceof PreviewError;
